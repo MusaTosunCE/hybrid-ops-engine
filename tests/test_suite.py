@@ -3,17 +3,22 @@
 from __future__ import annotations
 
 import json
+import sys
 import unittest
 from decimal import Decimal
 from pathlib import Path
 from unittest.mock import MagicMock, patch
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+SRC_DIR = ROOT_DIR / "src"
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
 
 from hybrid_ops.http_client import ResilientAPIClient, fast_dumps_bytes
 from hybrid_ops.llm_fallback import LocalLLMFallback
 from hybrid_ops.optimizer import solve_greedy_fallback, solve_hybrid, solve_milp, validate_selection
 from hybrid_ops.validators import load_csv_file, load_json_file, reconcile_records
 
-ROOT_DIR = Path(__file__).resolve().parents[1]
 EXAMPLES_DIR = ROOT_DIR / "examples"
 
 
@@ -46,6 +51,25 @@ class TestResilientAPIClient(unittest.TestCase):
         with patch.object(client, "request", side_effect=lambda method, target, payload=None, raw=False: f"body:{target}"):
             out = client.fetch_many(["/a", "/b", "/c"], max_workers=3, raw=True)
         self.assertEqual(out, {"/a": "body:/a", "/b": "body:/b", "/c": "body:/c"})
+
+    @patch("hybrid_ops.http_client.time.sleep", return_value=None)
+    def test_write_request_sends_idempotency_key(self, _mock_sleep: MagicMock) -> None:
+        client = ResilientAPIClient("https://api.example.com", api_token="dummy", max_retries=2)
+        r_429 = MagicMock(status_code=429, headers={"Retry-After": "0.1"})
+        r_200 = MagicMock(status_code=200, headers={})
+        r_200.json.return_value = {"created": True}
+
+        fake_sess = MagicMock()
+        fake_sess.request.side_effect = [r_429, r_200]
+        client._write_session = fake_sess
+
+        res = client.post_json("/v1/settlements", {"order_id": "ORD-1001", "amount": "250.00"})
+        self.assertEqual(res, {"created": True})
+        self.assertEqual(fake_sess.request.call_count, 2)
+        first_headers = fake_sess.request.call_args_list[0].kwargs["headers"]
+        second_headers = fake_sess.request.call_args_list[1].kwargs["headers"]
+        self.assertIn("Idempotency-Key", first_headers)
+        self.assertEqual(first_headers["Idempotency-Key"], second_headers["Idempotency-Key"])
 
 
 class TestReconcileValidators(unittest.TestCase):

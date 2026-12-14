@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import socket
 import threading
@@ -57,11 +58,13 @@ class ResilientAPIClient:
         api_token: str = "",
         timeout_s: float = 10.0,
         max_retries: int = 4,
+        auto_idempotency: bool = True,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.api_token = api_token
         self.timeout_s = timeout_s
         self.max_retries = max_retries
+        self.auto_idempotency = auto_idempotency
         self._tls = threading.local()
         self._cnt_lock = threading.Lock()
         self.rate_limit_hits: int = 0
@@ -109,23 +112,36 @@ class ResilientAPIClient:
         path_or_url: str,
         payload: dict[str, Any] | None = None,
         raw: bool = False,
+        idempotency_key: str | None = None,
     ) -> Any:
-        """Execute an HTTP request with Retry-After handling on 429 and exponential backoff on 5xx."""
+        """Execute an HTTP request with Retry-After handling on 429, exponential backoff on 5xx, and Idempotency-Key on writes."""
         method_up = method.upper()
         url = self._resolve_url(path_or_url)
         data_bytes = fast_dumps_bytes(payload) if payload is not None else None
         is_write = method_up in {"POST", "PUT", "PATCH", "DELETE"}
+        extra_headers: dict[str, str] = {}
+        if is_write:
+            if idempotency_key is not None:
+                extra_headers["Idempotency-Key"] = idempotency_key
+            elif self.auto_idempotency:
+                digest = hashlib.sha256(
+                    method_up.encode("utf-8") + b":" + url.encode("utf-8") + b":" + (data_bytes or b"")
+                ).hexdigest()
+                extra_headers["Idempotency-Key"] = f"idem-{digest[:24]}"
         last_exc: Exception | None = None
 
         for attempt in range(self.max_retries + 1):
             sess = self._write_session if is_write else self._read_session()
             try:
-                resp = sess.request(
-                    method=method_up,
-                    url=url,
-                    data=data_bytes,
-                    timeout=self.timeout_s,
-                )
+                req_kwargs: dict[str, Any] = {
+                    "method": method_up,
+                    "url": url,
+                    "data": data_bytes,
+                    "timeout": self.timeout_s,
+                }
+                if extra_headers:
+                    req_kwargs["headers"] = extra_headers
+                resp = sess.request(**req_kwargs)
                 if resp.status_code == 429:
                     with self._cnt_lock:
                         self.rate_limit_hits += 1
@@ -158,8 +174,13 @@ class ResilientAPIClient:
     def get_text(self, path_or_url: str) -> str:
         return str(self.request("GET", path_or_url, raw=True))
 
-    def post_json(self, path_or_url: str, payload: dict[str, Any]) -> Any:
-        return self.request("POST", path_or_url, payload=payload, raw=False)
+    def post_json(
+        self,
+        path_or_url: str,
+        payload: dict[str, Any],
+        idempotency_key: str | None = None,
+    ) -> Any:
+        return self.request("POST", path_or_url, payload=payload, raw=False, idempotency_key=idempotency_key)
 
     def fetch_many(self, paths_or_urls: list[str], max_workers: int = 6, raw: bool = False) -> dict[str, Any]:
         """Download multiple endpoints concurrently using thread-local Keep-Alive sessions."""

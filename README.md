@@ -3,7 +3,7 @@
 A production-ready Python + C++17 engineering toolkit designed for B2B operations where **reliability, exact math, and low-latency API execution** matter more than black-box LLM guesswork.
 
 It solves three high-value business problems:
-1. **Resilient API Integrations:** Keep-Alive connection pooling (`TCP_NODELAY`), isolated write sessions, parallel bulk fetches, and `Retry-After`-aware HTTP `429` / `5xx` recovery.
+1. **Resilient API Integrations:** Keep-Alive connection pooling (`TCP_NODELAY`), isolated write sessions with deterministic `Idempotency-Key` headers, parallel bulk fetches, and `Retry-After`-aware HTTP `429` / `5xx` recovery.
 2. **Deterministic Financial & CSV/JSON Reconciliation:** Exact `Decimal` precision checks across mismatched column schemas to flag missing payouts, duplicate settlements, account mismatches, and partial shortfalls with zero floating-point drift.
 3. **Hybrid Decision Optimization (C++17 / HiGHS MILP + Local LLM Fallback):** Computes 100% mathematically optimal task/resource allocations under capacity, sequential workflow, and mutual-exclusion constraints, while optionally delegating unfamiliar schemas to a local Ollama LLM.
 
@@ -54,7 +54,8 @@ hybrid-ops-engine/
 │       ├── llm_fallback.py       # Local Ollama structured fallback
 │       └── pipeline.py           # End-to-end runnable dummy demo
 └── tests/
-    └── test_suite.py             # Unit tests & portfolio cleanliness checks
+    │   └── test_suite.py             # Unit tests & portfolio cleanliness checks
+└── run_demo.py                   # Zero-setup demo runner entrypoint
 ```
 
 ---
@@ -85,20 +86,12 @@ cp .env.example .env
 
 ### 1. Run Unit Tests
 ```bash
-# PowerShell
-$env:PYTHONPATH="src"; python -m unittest discover -s tests -v
-
-# Linux/macOS
-PYTHONPATH=src python3 -m unittest discover -s tests -v
+python -m unittest discover -s tests -v
 ```
 
 ### 2. Run the End-to-End Dummy Pipeline
 ```bash
-# PowerShell
-$env:PYTHONPATH="src"; python -m hybrid_ops.pipeline
-
-# Linux/macOS
-PYTHONPATH=src python3 -m hybrid_ops.pipeline
+python run_demo.py
 ```
 
 ### Sample Output (Dummy Dataset)
