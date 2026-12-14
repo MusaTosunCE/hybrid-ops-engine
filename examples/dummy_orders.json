@@ -1,0 +1,21 @@
+{
+  "batch_id": "DEMO-BATCH-2026-01",
+  "capacity_limit": 240,
+  "tasks": [
+    {"id": "t_alpha_1", "group_id": "acct_alpha", "step": 1, "cost": 30, "value": 950, "exclusive_group": null},
+    {"id": "t_alpha_2", "group_id": "acct_alpha", "step": 2, "cost": 45, "value": 1400, "exclusive_group": "dock_a"},
+    {"id": "t_alpha_3", "group_id": "acct_alpha", "step": 3, "cost": 35, "value": 800, "exclusive_group": null},
+    {"id": "t_beta_1", "group_id": "acct_beta", "step": 1, "cost": 25, "value": 720, "exclusive_group": "dock_a"},
+    {"id": "t_beta_2", "group_id": "acct_beta", "step": 2, "cost": 50, "value": 1650, "exclusive_group": null},
+    {"id": "t_beta_3", "group_id": "acct_beta", "step": 3, "cost": 40, "value": 1100, "exclusive_group": "dock_b"},
+    {"id": "t_gamma_1", "group_id": "acct_gamma", "step": 1, "cost": 20, "value": 680, "exclusive_group": null},
+    {"id": "t_gamma_2", "group_id": "acct_gamma", "step": 2, "cost": 35, "value": 1220, "exclusive_group": "dock_b"},
+    {"id": "t_gamma_3", "group_id": "acct_gamma", "step": 3, "cost": 55, "value": 900, "exclusive_group": null},
+    {"id": "t_delta_1", "group_id": "acct_delta", "step": 1, "cost": 40, "value": 1500, "exclusive_group": null},
+    {"id": "t_delta_2", "group_id": "acct_delta", "step": 2, "cost": 30, "value": 1180, "exclusive_group": null},
+    {"id": "t_delta_3", "group_id": "acct_delta", "step": 3, "cost": 60, "value": 1350, "exclusive_group": null},
+    {"id": "t_eps_1", "group_id": "acct_epsilon", "step": 1, "cost": 15, "value": 540, "exclusive_group": null},
+    {"id": "t_eps_2", "group_id": "acct_epsilon", "step": 2, "cost": 25, "value": 860, "exclusive_group": "dock_a"},
+    {"id": "t_eps_3", "group_id": "acct_epsilon", "step": 3, "cost": 35, "value": 990, "exclusive_group": null}
+  ]
+}
